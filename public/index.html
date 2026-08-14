@@ -1,0 +1,168 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>hookgo — prove why the webhook signature failed</title>
+<meta name="description" content="Your AI can guess why the signature verification failed. hookgo holds the raw request bytes and your signing secret locally, so it can recompute and prove which cause it actually is.">
+<meta property="og:title" content="hookgo — prove why the webhook signature failed">
+<meta property="og:description" content="Your AI can guess why the signature failed. This one proves it.">
+<meta property="og:type" content="website">
+<link rel="canonical" href="https://hookgo.deeptrans.pro/">
+<link rel="alternate" hreflang="en" href="https://hookgo.deeptrans.pro/">
+<link rel="alternate" hreflang="zh-CN" href="https://hookgo.deeptrans.pro/zh/">
+<link rel="alternate" hreflang="x-default" href="https://hookgo.deeptrans.pro/">
+<link rel="stylesheet" href="/assets/site.css">
+</head>
+<body>
+
+<nav class="site-nav">
+  <a class="brand" href="/">hookgo</a>
+  <a href="/proof">The proof</a>
+  <a href="/pricing">Pricing</a>
+  <a href="/privacy">Privacy</a>
+  <a class="lang" href="/zh/" lang="zh-CN">中文</a>
+</nav>
+
+<main class="page">
+
+  <h1 class="hero">Your AI can guess why the signature failed. This one proves it.</h1>
+
+  <p class="lead">
+    hookgo is a webhook integration debugger for macOS. It holds the raw bytes of
+    the request that failed and the signing secret from your Keychain — so it can
+    recompute the signature and tell you which cause it actually is, instead of
+    which cause is most likely.
+  </p>
+
+  <div class="cta">
+    <a class="btn" href="/proof">See how the proof works →</a>
+    <span class="muted small">macOS beta — 1.0 targeted 2027 Q1</span>
+  </div>
+
+  <hr>
+
+  <h2>The error is easy. The cause is not.</h2>
+
+  <pre>HTTP 400
+{"error": "No signatures found matching the expected signature"}</pre>
+
+  <p>
+    Paste that into your AI and you will get an answer in two seconds. Usually a
+    good one: <code>express.json()</code> parsed the body before you verified it,
+    so the bytes you hashed are not the bytes Stripe hashed. That is the most
+    common cause and the most discussed one, and your AI knows it cold.
+  </p>
+
+  <p>It is also one of six. Here is what happens when it is one of the other five:</p>
+
+  <ol class="beats">
+    <li>The real cause is your signing secret. It has a trailing newline from when you copied it.</li>
+    <li>Your AI reads the error string and names <code>express.json()</code>. Highest prior. Entirely reasonable.</li>
+    <li>The agent edits <code>src/routes/webhook.ts</code>.</li>
+    <li class="punch">Still 400. And now the code has been changed.</li>
+  </ol>
+
+  <p>
+    In 2023 the cost of a wrong guess was reading a few unhelpful forum threads.
+    In 2026 it is unnecessary edits sitting in your diff, and a second round of
+    guessing on top of a codebase that has already moved.
+  </p>
+
+  <h2>Four layers, and only the last one is worth anything</h2>
+
+  <div class="wrap">
+    <table class="layers">
+      <tbody>
+        <tr>
+          <td>Layer 1</td>
+          <td>Receive a webhook on localhost<br>
+            <span class="muted small">Commoditized. ngrok, the Stripe CLI and HookBench all do it, free or nearly.</span></td>
+        </tr>
+        <tr>
+          <td>Layer 2</td>
+          <td>See the request and the response<br>
+            <span class="muted small">Commoditized. ngrok's free tier has had an inspector for years.</span></td>
+        </tr>
+        <tr>
+          <td>Layer 3</td>
+          <td>Know why it returned 400<br>
+            <span class="muted small">Commoditized too — but not by a competitor. By the general-purpose AI you already have open. Any agent can list the six causes.</span></td>
+        </tr>
+        <tr>
+          <td>Layer 4</td>
+          <td>Prove which of the six it is<br>
+            <span class="muted small">Requires the raw bytes and your secret, in the same place, at the same time. Nobody does this.</span></td>
+        </tr>
+      </tbody>
+    </table>
+  </div>
+
+  <p>
+    The first three are the price of admission. hookgo is built for the fourth.
+    <a href="/proof">See the six causes and how each one gets proved →</a>
+  </p>
+
+  <h2>About your AI</h2>
+
+  <p>
+    Your AI isn't wrong. It's blindfolded.
+  </p>
+
+  <p>
+    It has the error string and it has your source code. It does not have the
+    1,847 bytes that actually arrived on the wire, and it does not have the
+    secret sitting in your Keychain. It cannot recompute what it cannot see, so
+    it does the only thing left: it ranks the causes by how common they are and
+    names the top one.
+  </p>
+
+  <p>
+    hookgo does not replace that. It hands it the measurement — which variant
+    matched, which did not, and what the recomputed signature was. Paste that
+    into the same chat and watch how fast it gets to the right answer.
+    <strong>It's a sensor, not a second opinion.</strong>
+  </p>
+
+  <h2>Sixty seconds, no Stripe account</h2>
+
+  <ol>
+    <li>Create an endpoint. You get a fixed public URL immediately — no CLI, no tunnel config, no DNS.</li>
+    <li>Click <strong>Send Test Event</strong> and pick <code>payment_intent.succeeded</code>.</li>
+    <li>A request with a <strong>real signature</strong>, computed from your own secret, hits your localhost.</li>
+  </ol>
+
+  <p>
+    The signature is genuine, so your verification code either passes or fails
+    for real reasons. You can get an entire webhook integration working without
+    ever opening the Stripe dashboard.
+  </p>
+
+  <h2>What this is not</h2>
+
+  <ul>
+    <li><strong>Not a tunnel.</strong> ngrok and Cloudflare Tunnel are good at that, and hookgo is not trying to beat them at it.</li>
+    <li><strong>Not production webhook infrastructure.</strong> That is Hookdeck and Svix. hookgo is a development tool; it does not queue, retry or fan out.</li>
+    <li><strong>Not a nicer request viewer.</strong> HookBench already looks fine. If all you need is to see the payload, you do not need this.</li>
+  </ul>
+
+  <p class="muted">
+    It does one thing the others structurally cannot, and that one thing is the
+    entire reason it exists.
+  </p>
+
+</main>
+
+<footer class="site-foot">
+  <div class="inner">
+    <span>hookgo</span>
+    <a href="/proof">The proof</a>
+    <a href="/pricing">Pricing</a>
+    <a href="/privacy">Privacy</a>
+    <a class="spacer" href="/abuse">Report abuse</a>
+    <a href="mailto:support@hookgo.deeptrans.pro">support@hookgo.deeptrans.pro</a>
+  </div>
+</footer>
+
+</body>
+</html>

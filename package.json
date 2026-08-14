@@ -1,20 +1,6 @@
 {
 	"name": "hookgo",
-	"description": "Complete backend API template using Hono + Chanfana + D1 + Vitest.",
-	"cloudflare": {
-		"label": "Backend OpenAPI Template",
-		"products": [
-			"Workers",
-			"D1"
-		],
-		"categories": [
-			"storage"
-		],
-		"docs_url": "https://chanfana.com",
-		"preview_icon_url": "https://imagedelivery.net/wSMYJvS3Xw-n339CbDyDIA/1b2805d9-e7fb-4576-5176-6b409e251800/public",
-		"preview_image_url": "https://imagedelivery.net/wSMYJvS3Xw-n339CbDyDIA/cbde46cf-20fa-4548-7f70-1ae8c2f48900/preview",
-		"publish": true
-	},
+	"description": "Cloud relay for hookgo: webhook gateway, WebSocket relay and control plane.",
 	"dependencies": {
 		"chanfana": "2.8.3",
 		"hono": "4.11.1",
@@ -33,10 +19,12 @@
 	"scripts": {
 		"cf-typegen": "wrangler types",
 		"deploy": "wrangler deploy",
-		"dev": "pnpm seedLocalDb && wrangler dev",
+		"dev": "npm run seedLocalDb && wrangler dev",
 		"predeploy": "wrangler d1 migrations apply DB --remote",
 		"schema": "npx chanfana",
 		"seedLocalDb": "wrangler d1 migrations apply DB --local",
+		"smoke": "node scripts/smoke.mjs",
+		"typecheck": "tsc --noEmit",
 		"test": "wrangler deploy --dry-run && npx vitest run --config tests/vitest.config.mts"
 	}
 }

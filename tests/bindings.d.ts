@@ -1,10 +1,11 @@
 import type { D1Migration } from "cloudflare:test";
-import type { Env as AppEnv } from "../src/bindings";
 
-export type Env = AppEnv & {
+// `Env` is the global interface generated into worker-configuration.d.ts by
+// `wrangler types`; the test environment adds the migration list on top.
+export type TestEnv = Env & {
 	MIGRATIONS: D1Migration[];
 };
 
 declare module "cloudflare:test" {
-	interface ProvidedEnv extends Env {}
+	interface ProvidedEnv extends TestEnv {}
 }

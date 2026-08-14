@@ -1,0 +1,47 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>隐私 — hookgo</title>
+<meta name="description" content="hookgo 中继服务保存什么、不保存什么：不保存 Webhook 内容、转发地址和签名密钥。">
+<meta property="og:title" content="隐私 — hookgo"><meta property="og:type" content="website">
+<link rel="canonical" href="https://hookgo.deeptrans.pro/zh/privacy">
+<link rel="alternate" hreflang="en" href="https://hookgo.deeptrans.pro/privacy">
+<link rel="alternate" hreflang="zh-CN" href="https://hookgo.deeptrans.pro/zh/privacy">
+<link rel="stylesheet" href="/assets/site.css">
+</head>
+<body>
+<nav class="site-nav">
+  <a class="brand" href="/zh/">hookgo</a><a href="/zh/proof">如何证明</a><a href="/zh/pricing">价格</a>
+  <a href="/zh/privacy" aria-current="page">隐私</a><a class="lang" href="/privacy" lang="en">English</a>
+</nav>
+<main class="page">
+  <h1>服务器知道什么</h1>
+  <p class="lead">简短答案：只保存把请求路由到你的 Mac 所必需的数据，除此之外什么也不保存。</p>
+  <h2>永远不会离开你的 Mac</h2>
+  <ul>
+    <li><strong>签名密钥：</strong>只保存在 macOS 钥匙串中，从不上传。</li>
+    <li><strong>转发地址：</strong>localhost 地址只由本地 App 解析。</li>
+    <li><strong>Provider 配置：</strong>Provider 类型和验证方式都是本地状态。</li>
+    <li><strong>Webhook 内容：</strong>只在传输期间经过内存，不写入磁盘、数据库或对象存储。</li>
+    <li><strong>历史、诊断和重算结果：</strong>保存在你拥有的本地 SQLite 文件中。</li>
+  </ul>
+  <h2>服务器保存的完整数据</h2>
+  <div class="wrap"><table>
+    <thead><tr><th>表</th><th>保存内容</th></tr></thead><tbody>
+      <tr><td><code>devices</code></td><td>匿名 ID、设备 Token 的 SHA-256、套餐、平台、版本与时间戳</td></tr>
+      <tr><td><code>endpoints</code></td><td>ID、所属设备、URL slug、标签、启用状态、请求计数与时间戳</td></tr>
+      <tr><td><code>usage_months</code></td><td>按设备和月份统计的中继请求量，用于额度控制</td></tr>
+      <tr><td><code>licenses</code></td><td>许可证哈希、套餐和到期时间；1.0 前暂不使用</td></tr>
+    </tbody></table></div>
+  <p>没有账号、邮箱或密码。设备首次启动时匿名注册，服务器只保存设备 Token 的 SHA-256，而不保存 Token 本身。</p>
+  <h2>传输过程</h2>
+  <ul><li>全程使用 TLS。</li><li>请求体逐字节中继，在线路上使用 Base64 编码以避免损坏。</li><li>返回公网前会过滤响应：只允许 JSON、XML 和纯文本，并移除 Cookie。</li></ul>
+  <p class="small muted">发现问题或 URL 被滥用？<a href="/zh/abuse">请在这里举报</a>。</p>
+</main>
+<footer class="site-foot"><div class="inner">
+  <span>hookgo</span><a href="/zh/proof">如何证明</a><a href="/zh/pricing">价格</a><a href="/zh/privacy">隐私</a>
+  <a class="spacer" href="/zh/abuse">举报滥用</a><a href="mailto:support@hookgo.deeptrans.pro">support@hookgo.deeptrans.pro</a>
+</div></footer>
+</body>
+</html>

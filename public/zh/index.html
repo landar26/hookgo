@@ -1,0 +1,88 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>hookgo — 证明 Webhook 签名为什么失败</title>
+<meta name="description" content="hookgo 在 Mac 本地保留原始请求字节和签名密钥，重新计算签名并证明 Webhook 验证失败的真正原因。">
+<meta property="og:title" content="hookgo — 证明 Webhook 签名为什么失败">
+<meta property="og:description" content="AI 可以猜原因，hookgo 用本地数据证明原因。">
+<meta property="og:type" content="website">
+<link rel="canonical" href="https://hookgo.deeptrans.pro/zh/">
+<link rel="alternate" hreflang="en" href="https://hookgo.deeptrans.pro/">
+<link rel="alternate" hreflang="zh-CN" href="https://hookgo.deeptrans.pro/zh/">
+<link rel="alternate" hreflang="x-default" href="https://hookgo.deeptrans.pro/">
+<link rel="stylesheet" href="/assets/site.css">
+</head>
+<body>
+<nav class="site-nav">
+  <a class="brand" href="/zh/">hookgo</a>
+  <a href="/zh/proof">如何证明</a>
+  <a href="/zh/pricing">价格</a>
+  <a href="/zh/privacy">隐私</a>
+  <a class="lang" href="/" lang="en">English</a>
+</nav>
+
+<main class="page">
+  <h1 class="hero">AI 可以猜签名为什么失败，hookgo 直接证明。</h1>
+  <p class="lead">
+    hookgo 是一款 macOS Webhook 集成调试工具。它在本地持有请求的原始字节，
+    并从钥匙串读取签名密钥，重新计算签名，告诉你真正的失败原因，而不只是最可能的原因。
+  </p>
+  <div class="cta">
+    <a class="btn" href="/zh/proof">查看证明过程 →</a>
+    <span class="muted small">macOS 公测版 — 计划 2027 年第一季度发布 1.0</span>
+  </div>
+
+  <hr>
+  <h2>错误信息很简单，真正原因并不简单</h2>
+  <pre>HTTP 400
+{"error": "No signatures found matching the expected signature"}</pre>
+  <p>
+    AI 通常会判断是 <code>express.json()</code> 在验证前解析了请求体。这确实最常见，
+    但签名失败至少有六种原因；如果真正问题是密钥末尾多了一个换行，修改路由代码不会解决问题。
+  </p>
+  <ol class="beats">
+    <li>真正原因是复制密钥时带入了尾部换行。</li>
+    <li>AI 根据错误字符串判断为 <code>express.json()</code>，这个猜测很合理。</li>
+    <li>代理修改了 <code>src/routes/webhook.ts</code>。</li>
+    <li class="punch">请求仍然返回 400，代码却已经被改动。</li>
+  </ol>
+
+  <h2>四层能力，最后一层才是 hookgo 的价值</h2>
+  <div class="wrap">
+    <table class="layers"><tbody>
+      <tr><td>第 1 层</td><td>在 localhost 接收 Webhook<br><span class="muted small">隧道和 Provider CLI 已经可以完成。</span></td></tr>
+      <tr><td>第 2 层</td><td>查看请求与响应<br><span class="muted small">大多数调试工具已经提供检查器。</span></td></tr>
+      <tr><td>第 3 层</td><td>列出返回 400 的可能原因<br><span class="muted small">通用 AI 很擅长列出这些原因。</span></td></tr>
+      <tr><td>第 4 层</td><td>证明六种原因中究竟是哪一种<br><span class="muted small">必须同时拥有原始字节与本地密钥。</span></td></tr>
+    </tbody></table>
+  </div>
+
+  <h2>它是传感器，不是第二意见</h2>
+  <p>
+    AI 能看到错误和源代码，但看不到网络上实际到达的字节，也拿不到 macOS 钥匙串里的密钥。
+    hookgo 负责测量哪一种变体匹配，再把证据交给你正在使用的 AI，让它基于事实修改代码。
+  </p>
+
+  <h2>六十秒开始，不需要 Stripe 账号</h2>
+  <ol>
+    <li>创建 endpoint，立即获得固定公网 URL。</li>
+    <li>选择测试事件并发送带真实签名的 fixture。</li>
+    <li>请求到达 localhost，验证代码会因为真实原因通过或失败。</li>
+  </ol>
+
+  <h2>hookgo 不是什么</h2>
+  <ul>
+    <li><strong>不是通用隧道。</strong>它不打算替代 ngrok 或 Cloudflare Tunnel。</li>
+    <li><strong>不是生产 Webhook 基础设施。</strong>它不负责队列、重试或扇出。</li>
+    <li><strong>不只是请求查看器。</strong>核心价值是签名重算与可验证证据。</li>
+  </ul>
+</main>
+
+<footer class="site-foot"><div class="inner">
+  <span>hookgo</span><a href="/zh/proof">如何证明</a><a href="/zh/pricing">价格</a><a href="/zh/privacy">隐私</a>
+  <a class="spacer" href="/zh/abuse">举报滥用</a><a href="mailto:support@hookgo.deeptrans.pro">support@hookgo.deeptrans.pro</a>
+</div></footer>
+</body>
+</html>

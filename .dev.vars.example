@@ -1,0 +1,14 @@
+# Copy to `.dev.vars` for local development (`.dev.vars` is gitignored).
+# Values here override `vars` in wrangler.jsonc for `wrangler dev` only.
+
+# Guards /v1/admin/* — the abuse kill switch and the ops console at /admin/.
+# It is the ONLY credential on that surface and there is no rate limit behind
+# it, so it must be random rather than memorable. Rotate after a lost laptop.
+# In production: npx wrangler secret put ADMIN_TOKEN
+# Generate one with: openssl rand -base64 32
+ADMIN_TOKEN=dev-admin-token-change-me
+
+# So the URLs handed back by the API point at the local dev server rather than
+# the production domain.
+PUBLIC_HOST=127.0.0.1:8787
+ABUSE_EMAIL=abuse@localhost

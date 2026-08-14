@@ -1,0 +1,126 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Privacy — hookgo</title>
+<meta name="description" content="Exactly what the hookgo relay stores: four tables, no payloads, no forwarding targets, no signing secrets. The constraint is what makes signature recomputation possible.">
+<meta property="og:title" content="Privacy — hookgo">
+<meta property="og:description" content="Four tables, no payloads, no secrets. The constraint is the product.">
+<meta property="og:type" content="website">
+<link rel="canonical" href="https://hookgo.deeptrans.pro/privacy">
+<link rel="alternate" hreflang="en" href="https://hookgo.deeptrans.pro/privacy">
+<link rel="alternate" hreflang="zh-CN" href="https://hookgo.deeptrans.pro/zh/privacy">
+<link rel="stylesheet" href="/assets/site.css">
+</head>
+<body>
+
+<nav class="site-nav">
+  <a class="brand" href="/">hookgo</a>
+  <a href="/proof">The proof</a>
+  <a href="/pricing">Pricing</a>
+  <a href="/privacy" aria-current="page">Privacy</a>
+  <a class="lang" href="/zh/privacy" lang="zh-CN">中文</a>
+</nav>
+
+<main class="page">
+
+  <h1>What the server knows</h1>
+
+  <p class="lead">
+    Short version: enough to route a request to your Mac, and nothing else.
+    This is not a posture — it is the precondition for the one feature that
+    matters.
+  </p>
+
+  <h2>Never leaves your Mac</h2>
+
+  <ul>
+    <li><strong>Signing secrets.</strong> They go into the macOS Keychain and are never transmitted. There is no column for them.</li>
+    <li><strong>Forwarding targets.</strong> The relay does not know that your endpoint points at <code>localhost:3000/api/stripe/webhook</code>. The app resolves that locally.</li>
+    <li><strong>Provider configuration.</strong> Which provider an endpoint is for, and how it is verified, is local state.</li>
+    <li><strong>Webhook payloads.</strong> They pass through memory in transit and are never written to disk, a database or object storage.</li>
+    <li><strong>History, diagnosis and recomputation.</strong> All of it happens on your machine, in a local SQLite file you own.</li>
+  </ul>
+
+  <h2>What is stored, in full</h2>
+
+  <p>Four tables. This is the complete list.</p>
+
+  <div class="wrap">
+    <table>
+      <thead>
+        <tr><th>Table</th><th>Columns</th></tr>
+      </thead>
+      <tbody>
+        <tr>
+          <td><code>devices</code></td>
+          <td>An anonymous id, a SHA-256 of the device token, plan, platform, app version, timestamps</td>
+        </tr>
+        <tr>
+          <td><code>endpoints</code></td>
+          <td>An id, the owning device, the URL slug, your label, enabled/disabled state, a request counter, timestamps</td>
+        </tr>
+        <tr>
+          <td><code>usage_months</code></td>
+          <td>Relayed request counts per device per month, for quota enforcement</td>
+        </tr>
+        <tr>
+          <td><code>licenses</code></td>
+          <td>A hash of the license key, plan, expiry. Unused until 1.0</td>
+        </tr>
+      </tbody>
+    </table>
+  </div>
+
+  <p>
+    There is no account, no email address and no password — the app registers an
+    anonymous device on first launch and that is the whole identity system. The
+    device token itself is never stored; only its SHA-256 is, so a database
+    disclosure does not yield working credentials.
+  </p>
+
+  <h2>Why this is the product and not a promise</h2>
+
+  <p>
+    Recomputing a signature requires the raw bytes and the signing secret in the
+    same place. A hosted service can only get there by asking you to upload the
+    secret — and a service that holds your signing secrets is a materially
+    different, materially worse thing to trust.
+  </p>
+
+  <p>
+    So local-first here is not a value we chose. It is the only arrangement in
+    which the feature can exist at all. If we ever asked you to upload a secret,
+    the honest read would be that we had given up on the thing that made this
+    worth building. <a href="/proof">See why that constraint is also the moat →</a>
+  </p>
+
+  <h2>In transit</h2>
+
+  <ul>
+    <li>TLS end to end.</li>
+    <li>Request bodies are relayed byte for byte, base64-encoded on the wire — a lossy transport would break signature verification, which is the entire point.</li>
+    <li>Responses from your machine are filtered before they reach the public internet: only JSON, XML and plain text pass through, and cookies are stripped.</li>
+  </ul>
+
+  <p class="small muted">
+    Something look wrong, or a URL being misused?
+    <a href="/abuse">Report it here</a>.
+  </p>
+
+</main>
+
+<footer class="site-foot">
+  <div class="inner">
+    <span>hookgo</span>
+    <a href="/proof">The proof</a>
+    <a href="/pricing">Pricing</a>
+    <a href="/privacy">Privacy</a>
+    <a class="spacer" href="/abuse">Report abuse</a>
+    <a href="mailto:support@hookgo.deeptrans.pro">support@hookgo.deeptrans.pro</a>
+  </div>
+</footer>
+
+</body>
+</html>

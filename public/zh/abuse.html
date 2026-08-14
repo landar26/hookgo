@@ -1,0 +1,43 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>举报滥用 — hookgo</title>
+<meta name="description" content="举报被滥用的 hookgo URL；经核实的举报会在五分钟内处理。">
+<meta property="og:title" content="举报滥用 — hookgo"><meta property="og:type" content="website">
+<link rel="canonical" href="https://hookgo.deeptrans.pro/zh/abuse">
+<link rel="alternate" hreflang="en" href="https://hookgo.deeptrans.pro/abuse">
+<link rel="alternate" hreflang="zh-CN" href="https://hookgo.deeptrans.pro/zh/abuse">
+<link rel="stylesheet" href="/assets/site.css">
+</head>
+<body>
+<nav class="site-nav">
+  <a class="brand" href="/zh/">hookgo</a><a href="/zh/proof">如何证明</a><a href="/zh/pricing">价格</a>
+  <a href="/zh/privacy">隐私</a><a class="lang" href="/abuse" lang="en">English</a>
+</nav>
+<main class="page">
+  <h1>举报滥用</h1>
+  <p class="lead">如果有人通过邮件、消息或广告向你发送 hookgo URL，这不是正常用途。请告诉我们，我们会立即关闭它。</p>
+  <div class="cta"><a class="btn" href="mailto:support@hookgo.deeptrans.pro?subject=hookgo%20%E6%BB%A5%E7%94%A8%E4%B8%BE%E6%8A%A5&amp;body=%E8%A2%AB%E4%B8%BE%E6%8A%A5%E7%9A%84%E5%AE%8C%E6%95%B4%20URL%EF%BC%9A%0A%0A%E6%82%A8%E6%94%B6%E5%88%B0%E7%9A%84%E5%86%85%E5%AE%B9%EF%BC%9A%0A%0A%E6%97%B6%E9%97%B4%EF%BC%9A%0A">发送邮件至 support@hookgo.deeptrans.pro</a></div>
+  <p class="small muted">请附上完整 URL，这是我们采取措施所需的唯一信息。</p>
+  <h2>hookgo URL 是什么</h2>
+  <p><code>https://hookgo.deeptrans.pro/hooks/a8Fk3Lp9Qx7m</code> 这类地址用于把 Webhook 请求转发到开发者自己的电脑。它不是网页，不托管内容。</p>
+  <h2>举报后会发生什么</h2>
+  <ul>
+    <li><strong>经核实的举报会在五分钟内禁用对应 endpoint。</strong>边缘节点会在数秒内生效。</li>
+    <li>我们还会检查同一匿名设备是否运行其他 endpoint。</li>
+    <li>endpoint 只会被禁用，不会删除，因此误判可以恢复。</li>
+  </ul>
+  <h2>我们能看到什么</h2>
+  <ul>
+    <li><strong>能看到：</strong>endpoint 是否存在、创建时间、请求次数以及所属匿名设备。</li>
+    <li><strong>看不到：</strong>请求或响应内容；它们只经过内存，从不保存。</li>
+    <li><strong>看不到：</strong>endpoint 转发到哪里；该地址只存在于开发者电脑上。</li>
+  </ul>
+</main>
+<footer class="site-foot"><div class="inner">
+  <span>hookgo</span><a href="/zh/proof">如何证明</a><a href="/zh/pricing">价格</a><a href="/zh/privacy">隐私</a>
+  <a class="spacer" href="/zh/abuse">举报滥用</a><a href="mailto:support@hookgo.deeptrans.pro">support@hookgo.deeptrans.pro</a>
+</div></footer>
+</body>
+</html>

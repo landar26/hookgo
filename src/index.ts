@@ -1,24 +1,38 @@
 import { ApiException, fromHono } from "chanfana";
 import { Hono } from "hono";
-import { tasksRouter } from "./endpoints/tasks/router";
-import { ContentfulStatusCode } from "hono/utils/http-status";
-import { DummyEndpoint } from "./endpoints/dummyEndpoint";
+import type { ContentfulStatusCode } from "hono/utils/http-status";
+import { gateway } from "./gateway";
+import { deviceAuth } from "./middleware/auth";
+import { INACTIVE_RECLAIM_DAYS, USAGE_RETENTION_MONTHS } from "./plans";
+import { AdminDisableEndpoint } from "./endpoints/admin/disableEndpoint";
+import { AdminEnableEndpoint } from "./endpoints/admin/enableEndpoint";
+import { AdminLookup } from "./endpoints/admin/lookup";
+import { AdminOverview } from "./endpoints/admin/overview";
+import { ConfigRead } from "./endpoints/config";
+import { DeviceMe } from "./endpoints/devices/me";
+import { DeviceRegister } from "./endpoints/devices/register";
+import { EndpointCreate } from "./endpoints/hooks/create";
+import { EndpointDelete } from "./endpoints/hooks/delete";
+import { EndpointList } from "./endpoints/hooks/list";
+import { EndpointUpdate } from "./endpoints/hooks/update";
+import { monthKey } from "./relay/deviceRelay";
+import { relayRouter } from "./relay/upgrade";
+import type { AppEnv } from "./types";
 
-// Start a Hono app
-const app = new Hono<{ Bindings: Env }>();
+export { DeviceRelay } from "./relay/deviceRelay";
+
+const app = new Hono<AppEnv>();
 
 app.onError((err, c) => {
 	if (err instanceof ApiException) {
-		// If it's a Chanfana ApiException, let Chanfana handle the response
 		return c.json(
 			{ success: false, errors: err.buildResponse() },
 			err.status as ContentfulStatusCode,
 		);
 	}
 
-	console.error("Global error handler caught:", err); // Log the error if it's not known
+	console.error("Global error handler caught:", err);
 
-	// For other errors, return a generic 500 response
 	return c.json(
 		{
 			success: false,
@@ -28,23 +42,115 @@ app.onError((err, c) => {
 	);
 });
 
-// Setup OpenAPI registry
+// ------------------------------------------------------- public webhook gateway
+//
+// Mounted before the OpenAPI router and outside it: this path accepts arbitrary
+// methods, bodies and content types from the public internet, so request
+// validation would only get in the way. See src/gateway.ts.
+app.route("/", gateway);
+
+// ------------------------------------------------------------------------ auth
+//
+// Registered per path rather than as a `/v1/*` wildcard: registration and config
+// are deliberately unauthenticated (PRD 3.2 — the App has no token yet on first
+// launch), and Hono applies prefix middleware to every route beneath it.
+// Middleware must also be registered before the routes it guards.
+app.use("/v1/relay", deviceAuth);
+app.use("/v1/devices/me", deviceAuth);
+app.use("/v1/endpoints", deviceAuth);
+app.use("/v1/endpoints/*", deviceAuth);
+
+// ------------------------------------------------------------- WebSocket relay
+app.route("/v1/relay", relayRouter);
+
+// --------------------------------------------------------------- control plane
+
 const openapi = fromHono(app, {
-	docs_url: "/",
+	// All four of these moved under /v1 when the marketing site took the root.
+	// chanfana registers FOUR routes here, not one (chanfana/dist/index.js
+	// createDocsRoutes): docs_url, redoc_url, openapi_url and a .yaml twin
+	// derived from openapi_url. Leaving any of them at its default would park
+	// /redocs, /openapi.json or /openapi.yaml inside the site's namespace.
+	// Keeping them all under /v1 means the single "/v1/*" entry in
+	// wrangler.jsonc's run_worker_first covers the docs, the schema and every
+	// route at once — one place to get wrong instead of four.
+	docs_url: "/v1/docs",
+	openapi_url: "/v1/openapi.json", // the .yaml twin follows automatically
+	redoc_url: null, // a second copy of the same page; nothing referenced it
 	schema: {
 		info: {
-			title: "My Awesome API",
-			version: "2.0.0",
-			description: "This is the documentation for my awesome API.",
+			title: "hookgo relay API",
+			version: "0.1.0",
+			description:
+				"Control plane for the hookgo desktop app. The relay never stores " +
+				"webhook payloads, forwarding targets, provider configuration or " +
+				"signing secrets — those live only on the user's Mac.",
 		},
+		security: [{ bearerAuth: [] }],
 	},
 });
 
-// Register Tasks Sub router
-openapi.route("/tasks", tasksRouter);
+openapi.registry.registerComponent("securitySchemes", "bearerAuth", {
+	type: "http",
+	scheme: "bearer",
+	description: "The device_token returned by POST /v1/devices/register.",
+});
 
-// Register other endpoints
-openapi.post("/dummy/:slug", DummyEndpoint);
+openapi.post("/v1/devices/register", DeviceRegister);
+openapi.get("/v1/config", ConfigRead);
 
-// Export the Hono app
-export default app;
+openapi.get("/v1/devices/me", DeviceMe);
+openapi.post("/v1/endpoints", EndpointCreate);
+openapi.get("/v1/endpoints", EndpointList);
+openapi.patch("/v1/endpoints/:id", EndpointUpdate);
+openapi.delete("/v1/endpoints/:id", EndpointDelete);
+
+// ADMIN_TOKEN-guarded; checked inside each handler rather than as middleware so
+// the routes still appear in the schema. Kept on `openapi` deliberately —
+// assertAdmin is the control here, not path obscurity, and being in the schema
+// is how the console's contract stays documented for free.
+openapi.get("/v1/admin/lookup", AdminLookup);
+openapi.get("/v1/admin/overview", AdminOverview);
+openapi.post("/v1/admin/endpoints/:slug/disable", AdminDisableEndpoint);
+openapi.post("/v1/admin/endpoints/:slug/enable", AdminEnableEndpoint);
+
+// --------------------------------------------------------------------- cron
+
+/**
+ * Daily housekeeping.
+ *
+ * The reclamation pass is a cost control, not a cleanup nicety: an endpoint left
+ * behind by a user who tried the app once still holds a hibernating WebSocket
+ * and a live public URL (PRD 16.6 #2). Endpoints are disabled, never deleted, so
+ * the URL already pasted into a provider dashboard survives a one-click restore.
+ */
+async function scheduled(_event: ScheduledController, env: Env) {
+	const now = Date.now();
+	const cutoff = now - INACTIVE_RECLAIM_DAYS * 86_400_000;
+
+	const reclaimed = await env.DB.prepare(
+		`UPDATE endpoints
+		 SET enabled = 0, disabled_at = ?, disabled_reason = 'inactive_30d'
+		 WHERE enabled = 1
+		   AND COALESCE(last_request_at, created_at) < ?`,
+	)
+		.bind(now, cutoff)
+		.run();
+
+	const retentionCutoff = new Date(now);
+	retentionCutoff.setUTCMonth(
+		retentionCutoff.getUTCMonth() - USAGE_RETENTION_MONTHS,
+	);
+	await env.DB.prepare("DELETE FROM usage_months WHERE period < ?")
+		.bind(monthKey(retentionCutoff.getTime()))
+		.run();
+
+	console.log(
+		`cron: reclaimed ${reclaimed.meta.changes ?? 0} inactive endpoint(s)`,
+	);
+}
+
+export default {
+	fetch: app.fetch,
+	scheduled,
+} satisfies ExportedHandler<Env>;

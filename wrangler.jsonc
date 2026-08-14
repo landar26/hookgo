@@ -1,16 +1,114 @@
 {
 	"compatibility_date": "2025-10-08",
+	"compatibility_flags": ["nodejs_compat"],
 	"main": "src/index.ts",
 	"name": "hookgo",
 	"upload_source_maps": true,
 	"observability": {
 		"enabled": true
 	},
+
+	// ┌── public identity ────────────────────────────────────────────────────────┐
+	// │ The website, API, relay and public webhook URLs share this custom domain.│
+	// │ Keep routes, PUBLIC_HOST, robots.txt and sitemap.xml in sync.             │
+	// │                                                                          │
+	// │ Separately: the abuse address lives in THREE places that must agree —    │
+	// │ vars.ABUSE_EMAIL below (read by browserNotice() and GET /v1/config),     │
+	// │ public/abuse.html, and the footer of every page under public/. Static    │
+	// │ HTML cannot read a Worker var, so changing the var alone silently sends  │
+	// │ abuse reports to a dead mailbox and breaks PRD 19.2 #6.                  │
+	// └──────────────────────────────────────────────────────────────────────────┘
+	"routes": [
+		{
+			"pattern": "hookgo.deeptrans.pro",
+			"custom_domain": true
+		}
+	],
+
+	"vars": {
+		// Host handed to the App so it can build public webhook URLs.
+		// Override locally in .dev.vars when running the Worker on localhost.
+		"PUBLIC_HOST": "hookgo.deeptrans.pro",
+		// PRD 19.2 #7: backup domains the App can fail over to. Comma separated.
+		"FALLBACK_HOSTS": "",
+		// Oldest App build the relay still speaks to. Empty = no floor.
+		"MIN_APP_VERSION": "",
+		"ABUSE_EMAIL": "support@hookgo.deeptrans.pro",
+		// How long the gateway waits for localhost to answer (PRD 7).
+		"FORWARD_TIMEOUT_MS": "30000"
+	},
+
+	// ┌── website + admin console ────────────────────────────────────────────────┐
+	// │ Plain files, no build step. Two settings here are load-bearing:          │
+	// │                                                                          │
+	// │ `run_worker_first` MUST stay an ARRAY. Not `true`, not omitted.          │
+	// │   Omitted: compatibility_date above is past 2025-04-01, so               │
+	// │   `assets_navigation_prefers_asset_serving` is on by default. A browser  │
+	// │   navigating to /hooks/<slug> sends Sec-Fetch-Mode: navigate, matches no │
+	// │   asset, and the asset layer answers it with 404.html BEFORE the Worker  │
+	// │   runs. That silently deletes browserNotice() (PRD 19.2 #1) and starts   │
+	// │   serving renderable HTML inside the webhook namespace, which is exactly │
+	// │   what 19.2 #2 exists to prevent — and one Safe Browsing flag on this    │
+	// │   domain kills every user's endpoint at once (19.1).                     │
+	// │   `true`: routes every .css and .png through the Worker, one billed      │
+	// │   invocation per asset, for no benefit.                                  │
+	// │ The array is therefore the complete list of paths the Worker owns.       │
+	// │ Anything added to public/ later cannot shadow them.                      │
+	// │                                                                          │
+	// │ tests/integration/siteRouting.test.ts guards this. So does the existing  │
+	// │ browser-probe case in gatewayGuards.test.ts. Do not weaken either.       │
+	// └──────────────────────────────────────────────────────────────────────────┘
+	"assets": {
+		"directory": "./public",
+		// Stated explicitly though it is the default: /pricing serves
+		// pricing.html and /admin/ redirects to /admin. Clean URLs, no build.
+		"html_handling": "auto-trailing-slash",
+		"not_found_handling": "404-page",
+		"run_worker_first": ["/hooks/*", "/v1/*"]
+	},
+
 	"d1_databases": [
 		{
 			"binding": "DB",
 			"database_name": "hookgo-db",
 			"database_id": "81ebac56-6941-422a-ad39-7978340f75e7"
 		}
-	]
+	],
+
+	"durable_objects": {
+		"bindings": [
+			{
+				"name": "RELAY",
+				"class_name": "DeviceRelay"
+			}
+		]
+	},
+
+	"migrations": [
+		{
+			"tag": "v1",
+			"new_sqlite_classes": ["DeviceRelay"]
+		}
+	],
+
+	// First line of abuse defence (PRD 19.2 #3). Cheap enough that a flood never
+	// even wakes a Durable Object. The hard monthly quota lives in the DO, where
+	// it can be strongly consistent.
+	"ratelimits": [
+		{
+			"name": "GATEWAY_RL",
+			"namespace_id": "1001",
+			"simple": { "limit": 60, "period": 60 }
+		},
+		{
+			"name": "REGISTER_RL",
+			"namespace_id": "1002",
+			"simple": { "limit": 5, "period": 60 }
+		}
+	],
+
+	// PRD 16.6 #2: reclaim endpoints that have gone 30 days without a request.
+	"triggers": {
+		"crons": ["0 3 * * *"]
+	}
 }

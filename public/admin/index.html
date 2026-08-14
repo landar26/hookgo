@@ -1,0 +1,173 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex, nofollow">
+<title>hookgo 运维台</title>
+<!--
+  Root-absolute paths, not relative: /admin/ redirects to /admin, against which
+  a relative "admin.js" would resolve to /admin.js and 404.
+-->
+<link rel="stylesheet" href="/admin/admin.css">
+</head>
+<body>
+
+<header class="bar">
+  <strong>hookgo 运维台</strong>
+  <nav id="tabs" hidden>
+    <button type="button" data-panel="triage" class="tab active">处置</button>
+    <button type="button" data-panel="overview" class="tab">概览</button>
+  </nav>
+  <button type="button" id="lock-btn" hidden>登出</button>
+</header>
+
+<div id="toast" hidden></div>
+
+<!--
+  Not a <form>: a form defaults to method=GET and would put ADMIN_TOKEN in the
+  URL, and observability is enabled on this Worker, so it would land in logs.
+-->
+<section id="gate" class="pane narrow">
+  <h1>需要 ADMIN_TOKEN</h1>
+  <p class="muted">
+    与 <code>wrangler secret put ADMIN_TOKEN</code> 设置的值相同。
+    只存在本标签页的 sessionStorage 里，不写 cookie，不进 URL。
+  </p>
+  <div class="row">
+    <input type="password" id="token" autocomplete="off" spellcheck="false"
+           placeholder="ADMIN_TOKEN">
+    <button type="button" id="unlock-btn">进入</button>
+  </div>
+  <p id="gate-error" class="error" hidden></p>
+  <p class="muted small">
+    sessionStorage 是按标签页隔离的，新开标签页会再次要求输入——这是预期行为，不是故障。
+  </p>
+</section>
+
+<main id="app" hidden>
+
+  <!-- ============================================================ 处置 -->
+  <section id="panel-triage" class="pane">
+    <h1>滥用处置</h1>
+    <p class="muted">
+      粘贴举报邮件里的 URL、slug、<code>ep_…</code> 或 <code>dev_…</code>。
+      PRD §19.2 #6 的承诺是收到举报后 5 分钟内禁用。
+    </p>
+
+    <div class="row">
+      <input type="text" id="q" autocomplete="off" spellcheck="false"
+             placeholder="https://hookgo.deeptrans.pro/hooks/a8Fk3Lp9Qx7m">
+      <button type="button" id="lookup-btn">查询</button>
+    </div>
+
+    <p id="triage-empty" class="muted" hidden></p>
+
+    <div id="triage-result" hidden>
+      <div class="cards">
+        <article class="card">
+          <h2>Endpoint</h2>
+          <dl id="endpoint-facts"></dl>
+          <div id="endpoint-actions" class="row"></div>
+        </article>
+        <article class="card">
+          <h2>Device</h2>
+          <dl id="device-facts"></dl>
+          <h3>近 3 个月中继量</h3>
+          <table id="usage-table"><tbody></tbody></table>
+        </article>
+      </div>
+
+      <h2>该设备的全部 endpoint <span id="sibling-count" class="muted"></span></h2>
+      <p class="muted small">
+        只禁用被举报的那一个通常不够：beta 档一个设备可持有 5 个 endpoint。
+      </p>
+      <table id="siblings">
+        <thead>
+          <tr>
+            <th>slug</th><th>label</th><th>状态</th>
+            <th class="num">累计请求</th><th>最后请求</th><th></th>
+          </tr>
+        </thead>
+        <tbody></tbody>
+      </table>
+      <div class="row">
+        <button type="button" id="disable-all-btn" class="danger"></button>
+      </div>
+      <p id="batch-log" class="muted small" hidden></p>
+    </div>
+  </section>
+
+  <!-- ============================================================ 概览 -->
+  <section id="panel-overview" class="pane" hidden>
+    <h1>概览</h1>
+    <p class="muted small" id="overview-stamp"></p>
+
+    <div id="scalars" class="cards"></div>
+
+    <div class="cols">
+      <div>
+        <h2>按月注册</h2>
+        <table id="signups">
+          <thead><tr><th>月份</th><th class="num">新设备</th></tr></thead>
+          <tbody></tbody>
+        </table>
+      </div>
+      <div>
+        <h2>按月中继量</h2>
+        <table id="relay">
+          <thead><tr><th>月份</th><th class="num">webhooks</th><th class="num">设备数</th></tr></thead>
+          <tbody></tbody>
+        </table>
+      </div>
+    </div>
+
+    <h2>人工核查队列</h2>
+    <p class="muted small" id="heavy-note"></p>
+    <table id="heavy">
+      <thead>
+        <tr>
+          <th>device</th><th>plan</th><th class="num">本月 webhooks</th>
+          <th class="num">endpoint 数</th><th>最后在线</th><th></th>
+        </tr>
+      </thead>
+      <tbody></tbody>
+    </table>
+
+    <!--
+      Static text on purpose. These targets come from PRD 23.2/23.3 and the
+      system holds none of the inputs, so keeping them in HTML means a PRD
+      revision is an edit here, never a deploy.
+    -->
+    <section class="card warn">
+      <h2>外部数据 —— 本系统不掌握</h2>
+      <p>
+        §23.3 的<strong>中继成本 / 付费收入</strong>算不出来：没有接计费，
+        <code>licenses</code> 表未启用，所有设备默认 <code>plan='beta'</code>，
+        因此转化率在结构上未定义、而非为零。
+        用猜测的成本算出来的比值比空白更危险——你会照着它做决策。
+      </p>
+      <ul>
+        <li>成本代理：上面的「按月中继量」，真实成本还要看 Worker/DO 请求数与 DO 时长</li>
+        <li>收入代理：概览里的 <code>pro</code> 设备数</li>
+        <li>实际账单：Cloudflare Dashboard → Billing，以及本 Worker 的 Observability 页</li>
+      </ul>
+      <h3>PRD §23.2 目标值</h3>
+      <table class="static">
+        <tbody>
+          <tr><td>固定成本</td><td>$174 / 年</td></tr>
+          <tr><td>Pro 定价</td><td>$9 / 年（净 ≈ $8.05）</td></tr>
+          <tr><td>打平</td><td>22 付费用户</td></tr>
+          <tr><td>舒适线</td><td>150 付费用户</td></tr>
+          <tr><td>Free → Pro 转化</td><td>&gt;3% 舒适 · &gt;2% 打平 · &lt;1.5% 长期则增长免费用户只会扩大亏损</td></tr>
+          <tr><td>成本 / 收入</td><td>&lt;40% 健康 · 40–80% 收紧免费额度 · &gt;80% 立即降低免费层上限</td></tr>
+        </tbody>
+      </table>
+    </section>
+  </section>
+
+</main>
+
+<script src="/admin/admin.js"></script>
+</body>
+</html>

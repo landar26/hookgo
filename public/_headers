@@ -1,0 +1,49 @@
+# Applies to ASSET responses only. Worker responses (browserNotice, relayError,
+# the relayed webhook response) set their own headers and are untouched by this
+# file, including under the /* rule.
+
+/*
+  X-Content-Type-Options: nosniff
+  Referrer-Policy: strict-origin-when-cross-origin
+  Content-Security-Policy: default-src 'none'; script-src 'self'; style-src 'self'; connect-src 'self'; img-src 'self' data:; base-uri 'none'; form-action 'none'; frame-ancestors 'none'
+
+# The wildcard policy above must allow the admin console's same-origin script
+# and API calls. Matching _headers rules are cumulative: a stricter /* policy
+# cannot be loosened again by /admin/*. Keep the public, script-free pages on
+# their original stricter policy with the route-specific rules below.
+/
+  Content-Security-Policy: default-src 'none'; style-src 'self'; img-src 'self' data:; base-uri 'none'; form-action 'none'; frame-ancestors 'none'
+
+/index.html
+  Content-Security-Policy: default-src 'none'; style-src 'self'; img-src 'self' data:; base-uri 'none'; form-action 'none'; frame-ancestors 'none'
+
+/proof*
+  Content-Security-Policy: default-src 'none'; style-src 'self'; img-src 'self' data:; base-uri 'none'; form-action 'none'; frame-ancestors 'none'
+
+/pricing*
+  Content-Security-Policy: default-src 'none'; style-src 'self'; img-src 'self' data:; base-uri 'none'; form-action 'none'; frame-ancestors 'none'
+
+/privacy*
+  Content-Security-Policy: default-src 'none'; style-src 'self'; img-src 'self' data:; base-uri 'none'; form-action 'none'; frame-ancestors 'none'
+
+/abuse*
+  Content-Security-Policy: default-src 'none'; style-src 'self'; img-src 'self' data:; base-uri 'none'; form-action 'none'; frame-ancestors 'none'
+
+/zh/*
+  Content-Security-Policy: default-src 'none'; style-src 'self'; img-src 'self' data:; base-uri 'none'; form-action 'none'; frame-ancestors 'none'
+
+# The console is world-readable — a paste-token model needs the HTML to load
+# before any credential exists, and a browser cannot attach an Authorization
+# header to a top-level navigation. The shell holds no data and no secret;
+# assertAdmin on /v1/admin/* is the actual control.
+#
+# This CSP is load-bearing, not hygiene. endpoints.label is user-authored free
+# text from an anonymous, unauthenticated registration, this page holds
+# ADMIN_TOKEN in sessionStorage, and admin.js renders that text. script-src
+# 'self' blocks injected inline execution; connect-src 'self' blocks
+# exfiltration to anywhere else. Do not relax either to accommodate a
+# third-party script.
+/admin/*
+  X-Robots-Tag: noindex, nofollow
+  Referrer-Policy: no-referrer
+  Cache-Control: no-store
