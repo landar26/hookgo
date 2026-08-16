@@ -93,13 +93,34 @@ website, API, relay and public webhook URLs. Canonical/hreflang links,
 `public/robots.txt` and `public/sitemap.xml` also contain the absolute host and
 must stay in sync if it ever changes.
 
-`vars.ABUSE_EMAIL` is read by `browserNotice()` and `GET /v1/config`, but static
-HTML cannot read a Worker var, so `support@hookgo.deeptrans.pro` is also present
-in the abuse pages and every page footer. Keep all copies in sync.
+The abuse address is defined in `src/constants.ts` for `browserNotice()` and
+`GET /v1/config`. Static HTML cannot import Worker code, so the same address is
+also present in the abuse pages and every page footer. Keep all copies in sync.
+
+Create an ignored `.env.production` file containing production values, then run
+the uploader. Entries already declared under `vars` in `wrangler.jsonc` are
+skipped; all remaining entries are uploaded as encrypted Worker secrets. The
+script confirms the target before making changes and refuses to read a
+Git-tracked file. The retired `ABUSE_EMAIL` key is also ignored if an older
+dotenv file still contains it.
+
+```dotenv
+ADMIN_TOKEN=replace-with-a-long-random-value
+```
 
 ```bash
-npx wrangler secret put ADMIN_TOKEN
+npm run env:upload
 ```
+
+To upload a different file to a named Wrangler environment:
+
+```bash
+npm run env:upload -- --env staging .env.staging
+```
+
+Non-secret settings such as `PUBLIC_HOST` remain under `vars` in
+`wrangler.jsonc`. They may be present in the dotenv source file, but the upload
+script will not send them to Cloudflare's secrets API.
 
 ```bash
 npm run deploy

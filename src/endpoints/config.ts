@@ -1,5 +1,6 @@
 import { contentJson, OpenAPIRoute } from "chanfana";
 import { z } from "zod";
+import { ABUSE_EMAIL } from "../constants";
 import type { AppContext } from "../types";
 import { publicUrls } from "./shared";
 
@@ -45,7 +46,7 @@ export class ConfigRead extends OpenAPIRoute {
 				...publicUrls(c.env),
 				fallback_hosts: fallbacks,
 				min_app_version: c.env.MIN_APP_VERSION || null,
-				abuse_email: c.env.ABUSE_EMAIL || null,
+				abuse_email: ABUSE_EMAIL,
 			},
 		};
 	}

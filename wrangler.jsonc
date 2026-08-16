@@ -12,11 +12,8 @@
 	// │ The website, API, relay and public webhook URLs share this custom domain.│
 	// │ Keep routes, PUBLIC_HOST, robots.txt and sitemap.xml in sync.             │
 	// │                                                                          │
-	// │ Separately: the abuse address lives in THREE places that must agree —    │
-	// │ vars.ABUSE_EMAIL below (read by browserNotice() and GET /v1/config),     │
-	// │ public/abuse.html, and the footer of every page under public/. Static    │
-	// │ HTML cannot read a Worker var, so changing the var alone silently sends  │
-	// │ abuse reports to a dead mailbox and breaks PRD 19.2 #6.                  │
+	// │ Separately: the abuse address lives in src/constants.ts and static pages.│
+	// │ Static HTML cannot import Worker code, so keep those copies in sync.      │
 	// └──────────────────────────────────────────────────────────────────────────┘
 	"routes": [
 		{
@@ -33,7 +30,6 @@
 		"FALLBACK_HOSTS": "",
 		// Oldest App build the relay still speaks to. Empty = no floor.
 		"MIN_APP_VERSION": "",
-		"ABUSE_EMAIL": "support@hookgo.deeptrans.pro",
 		// How long the gateway waits for localhost to answer (PRD 7).
 		"FORWARD_TIMEOUT_MS": "30000"
 	},

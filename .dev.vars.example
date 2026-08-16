@@ -11,4 +11,3 @@ ADMIN_TOKEN=dev-admin-token-change-me
 # So the URLs handed back by the API point at the local dev server rather than
 # the production domain.
 PUBLIC_HOST=127.0.0.1:8787
-ABUSE_EMAIL=abuse@localhost

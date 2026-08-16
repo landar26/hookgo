@@ -1,4 +1,5 @@
 import { Hono } from "hono";
+import { ABUSE_EMAIL } from "./constants";
 import { toBase64, fromBase64 } from "./lib/crypto";
 import { isValidSlug } from "./lib/ids";
 import {
@@ -42,7 +43,7 @@ gateway.all("/hooks/:slug", async (c) => {
 	//    removes the "free reverse proxy for phishing pages" scenario that can
 	//    get the whole domain blacklisted, and no webhook sender is affected.
 	if (looksLikeBrowser(request)) {
-		return browserNotice(c.env.ABUSE_EMAIL ?? "abuse@localhost");
+		return browserNotice(ABUSE_EMAIL);
 	}
 
 	if (!isValidSlug(slug)) {

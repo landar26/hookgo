@@ -43,7 +43,7 @@ describe("gateway abuse guards", () => {
 
 		const text = await response.text();
 		expect(text).not.toContain("<");
-		expect(text).toContain("abuse@test.local");
+		expect(text).toContain("support@hookgo.deeptrans.pro");
 	});
 
 	it("blocks on Sec-Fetch-Mode alone, even with a webhook-like Accept", async () => {
