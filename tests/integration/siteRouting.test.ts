@@ -5,39 +5,81 @@ import { BASE, createEndpoint, postToHook, registerDevice } from "../helpers";
 /**
  * Guards the static-assets configuration in wrangler.jsonc.
  *
- * The marketing site and the Worker share one hostname, so the asset router now
- * sits in front of every request. Two things have to stay true: the site is
- * reachable at the paths it claims, and it has NOT taken over any path the
- * Worker owns. The second half is the one that matters — see the navigation
- * case below.
+ * The marketing site that used to share this hostname is gone. What replaced it
+ * is a single invariant: the Worker owns every path except /admin, and anything
+ * it does not recognise is a permanent redirect to the new site. Two things have
+ * to stay true — the redirect really is the Worker's answer and not an asset,
+ * and the console is still reachable underneath it.
  */
+
+/** Must match SITE_REDIRECT in src/index.ts. */
+const REDIRECT = "https://hookgo.waitloom.app";
+
 describe("site routing", () => {
-	it("serves the landing page at the root", async () => {
-		const response = await SELF.fetch(`${BASE}/`);
+	it("redirects the root to the new site", async () => {
+		const response = await SELF.fetch(`${BASE}/`, { redirect: "manual" });
 
-		expect(response.status).toBe(200);
-		expect(response.headers.get("content-type")).toContain("text/html");
-		expect(await response.text()).toContain("proves it");
+		expect(response.status).toBe(301);
+		expect(response.headers.get("location")).toBe(REDIRECT);
 	});
 
-	it("serves the Chinese site with reciprocal language links", async () => {
-		const chinese = await SELF.fetch(`${BASE}/zh/`);
-		expect(chinese.status).toBe(200);
-		expect(chinese.headers.get("content-type")).toContain("text/html");
-		const zhHtml = await chinese.text();
-		expect(zhHtml).toContain('lang="zh-CN"');
-		expect(zhHtml).toContain('href="/" lang="en"');
-		expect(zhHtml).toContain("support@hookgo.deeptrans.pro");
+	/**
+	 * These are still in search indexes and in links people saved. Every one of
+	 * them has to land somewhere, not 404.
+	 */
+	it("redirects every retired site path", async () => {
+		for (const path of [
+			"/pricing",
+			"/privacy",
+			"/abuse",
+			"/thanks",
+			"/zh/",
+			"/zh/pricing",
+			"/zh/privacy",
+			"/robots.txt",
+			"/sitemap.xml",
+		]) {
+			const response = await SELF.fetch(`${BASE}${path}`, {
+				redirect: "manual",
+			});
 
-		const english = await SELF.fetch(`${BASE}/`);
-		expect(await english.text()).toContain('href="/zh/" lang="zh-CN"');
+			expect.soft(response.status, path).toBe(301);
+			expect.soft(response.headers.get("location"), path).toBe(REDIRECT);
+		}
 	});
 
-	it("serves the 404 page for an unknown path", async () => {
-		const response = await SELF.fetch(`${BASE}/definitely-not-a-page`);
+	it("redirects an unknown path", async () => {
+		const response = await SELF.fetch(`${BASE}/definitely-not-a-page`, {
+			redirect: "manual",
+		});
+
+		expect(response.status).toBe(301);
+		expect(response.headers.get("location")).toBe(REDIRECT);
+	});
+
+	/**
+	 * The waiting-list form went with the site, and so did its endpoint. A 301
+	 * here would be worse than a 404: an old bookmarked form would appear to
+	 * succeed by following the redirect off-site.
+	 */
+	it("no longer accepts a waiting-list submission", async () => {
+		const response = await SELF.fetch(`${BASE}/v1/waitlist`, {
+			method: "POST",
+			redirect: "manual",
+			headers: { "content-type": "application/x-www-form-urlencoded" },
+			body: new URLSearchParams({ email: "routing@example.com" }).toString(),
+		});
 
 		expect(response.status).toBe(404);
-		expect(await response.text()).toContain("Not found");
+	});
+
+	/** Same rule for the console's side of it. */
+	it("no longer serves the admin waiting-list endpoint", async () => {
+		const response = await SELF.fetch(`${BASE}/v1/admin/waitlist`, {
+			redirect: "manual",
+		});
+
+		expect(response.status).toBe(404);
 	});
 
 	/**
@@ -45,15 +87,15 @@ describe("site routing", () => {
 	 *
 	 * compatibility_date is past 2025-04-01, so
 	 * `assets_navigation_prefers_asset_serving` is on: a request carrying
-	 * Sec-Fetch-Mode: navigate that matches no asset would be answered by the
-	 * asset layer's not_found_handling BEFORE the Worker ever runs. That would
-	 * silently delete browserNotice() (PRD 19.2 #1) and start serving renderable
-	 * HTML inside the webhook namespace (19.2 #2) — and one Safe Browsing flag
-	 * on this domain kills every user's endpoint at once (19.1).
+	 * Sec-Fetch-Mode: navigate that matched no asset would be answered by the
+	 * asset layer BEFORE the Worker ever runs. That would silently delete
+	 * browserNotice() (PRD 19.2 #1) and start serving renderable HTML inside the
+	 * webhook namespace (19.2 #2) — and one Safe Browsing flag on this domain
+	 * kills every user's endpoint at once (19.1).
 	 *
-	 * The `run_worker_first: ["/hooks/*", "/v1/*"]` array is what prevents it.
-	 * If this test returns HTML, that setting is not in effect. Do not "fix" the
-	 * test; fix the config.
+	 * `run_worker_first: ["/*", "!/admin", "!/admin/*"]` is what prevents it.
+	 * If this test returns HTML or a redirect, that setting is not in effect.
+	 * Do not "fix" the test; fix the config.
 	 *
 	 * gatewayGuards.test.ts covers the same guard for POST. Real browsers
 	 * navigate with GET, which is the shape the asset router actually inspects,
@@ -64,6 +106,7 @@ describe("site routing", () => {
 		const endpoint = await createEndpoint(device.device_token);
 
 		const response = await SELF.fetch(`${BASE}/hooks/${endpoint.slug}`, {
+			redirect: "manual",
 			headers: {
 				"sec-fetch-mode": "navigate",
 				"sec-fetch-dest": "document",
@@ -76,12 +119,24 @@ describe("site routing", () => {
 		expect(await response.text()).not.toContain("<html");
 	});
 
+	/**
+	 * The catch-all must not reach into the webhook namespace either. A provider
+	 * backend that gets a 301 would chase it to a host that knows nothing about
+	 * the delivery; a 404 tells it the truth.
+	 */
+	it("answers the bare /hooks path with a 404, not the redirect", async () => {
+		const response = await SELF.fetch(`${BASE}/hooks`, { redirect: "manual" });
+
+		expect(response.status).toBe(404);
+	});
+
 	it("still reaches the gateway for a real webhook POST", async () => {
 		const device = await registerDevice();
 		const endpoint = await createEndpoint(device.device_token);
 
 		// 503 = the desktop app is offline, which means the request travelled the
-		// whole way to the gateway rather than being answered by an asset.
+		// whole way to the gateway rather than being redirected or answered by an
+		// asset.
 		expect((await postToHook(endpoint.slug, "{}")).status).toBe(503);
 	});
 
@@ -103,8 +158,10 @@ describe("site routing", () => {
 	 * a secret baked into it.
 	 *
 	 * Note the canonical path is /admin/ WITH the trailing slash: admin/index.html
-	 * is a directory index, so auto-trailing-slash redirects /admin -> /admin/,
-	 * not the other way round.
+	 * is a directory index, so auto-trailing-slash redirects /admin -> /admin/.
+	 * That redirect comes from the asset layer, which is why "!/admin" has to sit
+	 * in run_worker_first alongside "!/admin/*" — without it the slashless form
+	 * would fall through to the Worker and be swallowed by the 301 above.
 	 */
 	it("serves the admin shell without embedding any credential", async () => {
 		const redirect = await SELF.fetch(`${BASE}/admin`, { redirect: "manual" });
@@ -133,9 +190,14 @@ describe("site routing", () => {
 		expect(html).not.toContain("test-admin-token");
 	});
 
-	/** redoc_url: null took effect and did not leak into the site's namespace. */
-	it("no longer serves chanfana's routes at the root", async () => {
-		expect((await SELF.fetch(`${BASE}/redocs`)).status).toBe(404);
-		expect((await SELF.fetch(`${BASE}/openapi.json`)).status).toBe(404);
+	/** redoc_url: null took effect; the defaults never got left outside /v1. */
+	it("does not serve chanfana's routes at the root", async () => {
+		for (const path of ["/redocs", "/openapi.json"]) {
+			const response = await SELF.fetch(`${BASE}${path}`, {
+				redirect: "manual",
+			});
+
+			expect.soft(response.status, path).toBe(301);
+		}
 	});
 });

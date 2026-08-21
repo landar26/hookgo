@@ -60,8 +60,14 @@ npm run seedLocalDb
 npx wrangler dev
 ```
 
-The root serves the marketing site (`public/`); OpenAPI docs moved to `/v1/docs`
-and the schema to `/v1/openapi.json`. The ops console is at `/admin/`.
+The marketing site is retired: the root and every path it used to own answer
+with a 301 to `https://hookgo.waitloom.app` (`SITE_REDIRECT` in `src/index.ts`).
+OpenAPI docs are at `/v1/docs`, the schema at `/v1/openapi.json`, and the ops
+console — the only thing still served out of `public/` — at `/admin/`.
+
+The waiting-list form went with the site, and so did `POST /v1/waitlist` and
+`GET /v1/admin/waitlist`. The `waitlist` table is left in place with the
+addresses already collected in it; nothing reads or writes it any more.
 
 In a second terminal, exercise the whole chain — register a device, create an
 endpoint, connect a stand-in app, drive a real localhost server, and assert the
@@ -89,13 +95,11 @@ npm run typecheck
 
 The production identity is `hookgo.deeptrans.pro`, configured as the custom
 domain and `PUBLIC_HOST` in `wrangler.jsonc`. The same origin is used by the
-website, API, relay and public webhook URLs. Canonical/hreflang links,
-`public/robots.txt` and `public/sitemap.xml` also contain the absolute host and
-must stay in sync if it ever changes.
+API, relay, ops console and public webhook URLs.
 
 The abuse address is defined in `src/constants.ts` for `browserNotice()` and
-`GET /v1/config`. Static HTML cannot import Worker code, so the same address is
-also present in the abuse pages and every page footer. Keep all copies in sync.
+`GET /v1/config`. With the static pages gone, that constant is now the only
+copy — nothing else has to be kept in sync with it.
 
 Create an ignored `.env.production` file containing production values, then run
 the uploader. Entries already declared under `vars` in `wrangler.jsonc` are
@@ -196,32 +200,29 @@ src/
     upgrade.ts          GET /v1/relay
   endpoints/            chanfana control-plane routes
     admin/              lookup, overview, disable, enable (ADMIN_TOKEN)
-public/                 static assets, served ahead of the Worker
-  index.html            landing page
-  proof.html            the six causes and the recompute story
-  pricing.html          Free/Pro split, [PRO] badges, beta promise
-  abuse.html            PRD 19.2 #6 report entry point
-  privacy.html          what the server stores, in full
-  404.html              also what a browser sees at the bare /hooks path
-  _headers              CSP; the /admin/* rule is load-bearing, see below
-  robots.txt            \_ the only two files that name the host
-  sitemap.xml           /
+public/                 static assets — /admin only, everything else redirects
+  _headers              CSP; both rules are load-bearing, see below
   admin/                ops console — vanilla JS, no build, no framework
-migrations/0001_init.sql
+migrations/
+  0001_init.sql
+  0002_waitlist.sql     dormant: the table survives, no code reads or writes it
 docs/protocol.md        contract for the macOS client
 scripts/smoke.mjs       end-to-end check against wrangler dev
 ```
 
 ## Two things not to "simplify"
 
-**`run_worker_first` in `wrangler.jsonc` must stay an array.** This Worker's
-compatibility date is past 2025-04-01, so `assets_navigation_prefers_asset_serving`
-is on: without the explicit list, a browser navigating to `/hooks/<slug>` is
-answered by the asset layer's `404.html` before the Worker ever runs. That
-deletes the plain-text browser notice (PRD §19.2 #1) and starts serving
-renderable HTML inside the webhook namespace (§19.2 #2) — and one Safe Browsing
-flag on this domain kills every user's endpoint at once (§19.1).
-`tests/integration/siteRouting.test.ts` guards it.
+**`run_worker_first` in `wrangler.jsonc` must keep covering `/*`.** It reads
+`["/*", "!/admin", "!/admin/*"]` — the Worker owns every path except the ops
+console. This Worker's compatibility date is past 2025-04-01, so
+`assets_navigation_prefers_asset_serving` is on: narrow that `/*` and a browser
+navigating to `/hooks/<slug>` gets answered by the asset layer before the Worker
+ever runs. That deletes the plain-text browser notice (PRD §19.2 #1) and starts
+serving renderable HTML inside the webhook namespace (§19.2 #2) — and one Safe
+Browsing flag on this domain kills every user's endpoint at once (§19.1). Both
+exceptions are needed too: `!/admin/*` does not match the slashless `/admin`,
+and dropping it sends the console's own entry point into the site redirect.
+`tests/integration/siteRouting.test.ts` guards all of it.
 
 **`public/admin/admin.js` must contain no `innerHTML`.** `endpoints.label` is
 user-authored free text, device registration is anonymous and unauthenticated,

@@ -1,9 +1,0 @@
-# Keep this absolute sitemap URL in sync with wrangler.jsonc and sitemap.xml.
-
-User-agent: *
-Allow: /
-Disallow: /admin/
-Disallow: /v1/
-Disallow: /hooks/
-
-Sitemap: https://hookgo.deeptrans.pro/sitemap.xml

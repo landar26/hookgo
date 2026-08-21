@@ -1,6 +1,7 @@
-# Applies to ASSET responses only. Worker responses (browserNotice, relayError,
-# the relayed webhook response) set their own headers and are untouched by this
-# file, including under the /* rule.
+# Applies to ASSET responses only, and after the marketing site was retired the
+# only assets left are the admin console. Worker responses (browserNotice,
+# relayError, the relayed webhook response, the 301 to the new site) set their
+# own headers and are untouched by this file, including under the /* rule.
 
 /*
   X-Content-Type-Options: nosniff
@@ -9,28 +10,13 @@
 
 # The wildcard policy above must allow the admin console's same-origin script
 # and API calls. Matching _headers rules are cumulative: a stricter /* policy
-# cannot be loosened again by /admin/*. Keep the public, script-free pages on
-# their original stricter policy with the route-specific rules below.
-/
-  Content-Security-Policy: default-src 'none'; style-src 'self'; img-src 'self' data:; base-uri 'none'; form-action 'none'; frame-ancestors 'none'
-
-/index.html
-  Content-Security-Policy: default-src 'none'; style-src 'self'; img-src 'self' data:; base-uri 'none'; form-action 'none'; frame-ancestors 'none'
-
-/proof*
-  Content-Security-Policy: default-src 'none'; style-src 'self'; img-src 'self' data:; base-uri 'none'; form-action 'none'; frame-ancestors 'none'
-
-/pricing*
-  Content-Security-Policy: default-src 'none'; style-src 'self'; img-src 'self' data:; base-uri 'none'; form-action 'none'; frame-ancestors 'none'
-
-/privacy*
-  Content-Security-Policy: default-src 'none'; style-src 'self'; img-src 'self' data:; base-uri 'none'; form-action 'none'; frame-ancestors 'none'
-
-/abuse*
-  Content-Security-Policy: default-src 'none'; style-src 'self'; img-src 'self' data:; base-uri 'none'; form-action 'none'; frame-ancestors 'none'
-
-/zh/*
-  Content-Security-Policy: default-src 'none'; style-src 'self'; img-src 'self' data:; base-uri 'none'; form-action 'none'; frame-ancestors 'none'
+# cannot be loosened again by /admin/*. `script-src 'self'` and
+# `connect-src 'self'` are therefore load-bearing up there, not hygiene.
+#
+# `form-action` went back to 'none' when the site was deleted. It had only ever
+# been 'self' for the waiting-list <form> on the two home pages, and a
+# per-route rule could not have opened what /* had closed. No page served from
+# here submits anywhere any more.
 
 # The console is world-readable — a paste-token model needs the HTML to load
 # before any credential exists, and a browser cannot attach an Authorization
@@ -44,6 +30,7 @@
 # exfiltration to anywhere else. Do not relax either to accommodate a
 # third-party script.
 /admin/*
+  Content-Security-Policy: default-src 'none'; script-src 'self'; style-src 'self'; connect-src 'self'; img-src 'self' data:; base-uri 'none'; form-action 'none'; frame-ancestors 'none'
   X-Robots-Tag: noindex, nofollow
   Referrer-Policy: no-referrer
   Cache-Control: no-store

@@ -50,17 +50,19 @@ describe("endpoint management", () => {
 			.run();
 
 		await createEndpoint(device.device_token, "first");
+		await createEndpoint(device.device_token, "second");
+		await createEndpoint(device.device_token, "third");
 
-		const second = await SELF.fetch(`${BASE}/v1/endpoints`, {
+		const fourth = await SELF.fetch(`${BASE}/v1/endpoints`, {
 			method: "POST",
 			headers: {
 				"content-type": "application/json",
 				authorization: `Bearer ${device.device_token}`,
 			},
-			body: JSON.stringify({ label: "second" }),
+			body: JSON.stringify({ label: "fourth" }),
 		});
 
-		expect(second.status).toBe(402);
+		expect(fourth.status).toBe(402);
 	});
 
 	it("cannot touch another device's endpoint", async () => {

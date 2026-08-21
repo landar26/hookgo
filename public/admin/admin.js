@@ -454,12 +454,14 @@ $("disable-all-btn").addEventListener("click", disableAll);
 for (const tab of document.querySelectorAll("#tabs .tab")) {
 	tab.addEventListener("click", async () => {
 		showPanel(tab.dataset.panel);
-		if (tab.dataset.panel === "overview") {
-			try {
-				renderOverview(await api("/v1/admin/overview"));
-			} catch (err) {
-				if (err.message !== "unauthorized") toast(err.message, true);
-			}
+		const source = {
+			overview: ["/v1/admin/overview", renderOverview],
+		}[tab.dataset.panel];
+		if (!source) return;
+		try {
+			source[1](await api(source[0]));
+		} catch (err) {
+			if (err.message !== "unauthorized") toast(err.message, true);
 		}
 	});
 }

@@ -9,11 +9,12 @@
 	},
 
 	// ┌── public identity ────────────────────────────────────────────────────────┐
-	// │ The website, API, relay and public webhook URLs share this custom domain.│
-	// │ Keep routes, PUBLIC_HOST, robots.txt and sitemap.xml in sync.             │
+	// │ The API, relay, admin console and public webhook URLs share this domain. │
+	// │ The marketing site that used to live at the root is gone; everything it  │
+	// │ served now answers with one 301 to SITE_REDIRECT in src/index.ts.        │
 	// │                                                                          │
-	// │ Separately: the abuse address lives in src/constants.ts and static pages.│
-	// │ Static HTML cannot import Worker code, so keep those copies in sync.      │
+	// │ Separately: the abuse address lives in src/constants.ts and is quoted in │
+	// │ runtime responses. There are no static pages left holding a copy.        │
 	// └──────────────────────────────────────────────────────────────────────────┘
 	"routes": [
 		{
@@ -34,33 +35,41 @@
 		"FORWARD_TIMEOUT_MS": "30000"
 	},
 
-	// ┌── website + admin console ────────────────────────────────────────────────┐
-	// │ Plain files, no build step. Two settings here are load-bearing:          │
+	// ┌── admin console ──────────────────────────────────────────────────────────┐
+	// │ All that is left in public/ is the admin console and _headers. The site  │
+	// │ was deleted, so the invariant is now the simple one:                     │
 	// │                                                                          │
-	// │ `run_worker_first` MUST stay an ARRAY. Not `true`, not omitted.          │
-	// │   Omitted: compatibility_date above is past 2025-04-01, so               │
-	// │   `assets_navigation_prefers_asset_serving` is on by default. A browser  │
-	// │   navigating to /hooks/<slug> sends Sec-Fetch-Mode: navigate, matches no │
-	// │   asset, and the asset layer answers it with 404.html BEFORE the Worker  │
-	// │   runs. That silently deletes browserNotice() (PRD 19.2 #1) and starts   │
-	// │   serving renderable HTML inside the webhook namespace, which is exactly │
-	// │   what 19.2 #2 exists to prevent — and one Safe Browsing flag on this    │
-	// │   domain kills every user's endpoint at once (19.1).                     │
-	// │   `true`: routes every .css and .png through the Worker, one billed      │
-	// │   invocation per asset, for no benefit.                                  │
-	// │ The array is therefore the complete list of paths the Worker owns.       │
-	// │ Anything added to public/ later cannot shadow them.                      │
+	// │   THE WORKER OWNS EVERY PATH EXCEPT /admin.                              │
+	// │                                                                          │
+	// │ That is what `["/*", "!/admin", "!/admin/*"]` says. Both exceptions are  │
+	// │ required: "/admin/*" does not match the slashless "/admin", and losing   │
+	// │ that one would send the console's own entry point to the 301 instead of  │
+	// │ the asset layer's /admin -> /admin/ redirect. The exceptions also keep   │
+	// │ admin.css and admin.js off the Worker, so they are not billed per fetch. │
+	// │                                                                          │
+	// │ Covering "/*" is what protects the webhook namespace. compatibility_date │
+	// │ is past 2025-04-01, so assets_navigation_prefers_asset_serving is on: a  │
+	// │ browser navigating to /hooks/<slug> sends Sec-Fetch-Mode: navigate, and  │
+	// │ if the asset layer ran first it would answer from not_found_handling     │
+	// │ BEFORE the Worker — silently deleting browserNotice() (PRD 19.2 #1) and  │
+	// │ serving renderable HTML inside the webhook namespace, which is exactly   │
+	// │ what 19.2 #2 exists to prevent. One Safe Browsing flag on this domain    │
+	// │ kills every user's endpoint at once (19.1). Do not narrow "/*".          │
+	// │                                                                          │
+	// │ not_found_handling is "none" because there is no 404.html any more: an   │
+	// │ unmatched /admin path falls through to the Worker and takes the 301 with │
+	// │ everything else.                                                         │
 	// │                                                                          │
 	// │ tests/integration/siteRouting.test.ts guards this. So does the existing  │
 	// │ browser-probe case in gatewayGuards.test.ts. Do not weaken either.       │
 	// └──────────────────────────────────────────────────────────────────────────┘
 	"assets": {
 		"directory": "./public",
-		// Stated explicitly though it is the default: /pricing serves
-		// pricing.html and /admin/ redirects to /admin. Clean URLs, no build.
+		// Stated explicitly though it is the default: /admin/ is a directory index,
+		// so this is what redirects /admin -> /admin/.
 		"html_handling": "auto-trailing-slash",
-		"not_found_handling": "404-page",
-		"run_worker_first": ["/hooks/*", "/v1/*"]
+		"not_found_handling": "none",
+		"run_worker_first": ["/*", "!/admin", "!/admin/*"]
 	},
 
 	"d1_databases": [

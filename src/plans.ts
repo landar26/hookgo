@@ -2,7 +2,9 @@
  * Plan limits and relay constants.
  *
  * Mirrors PRD 16.4. This file meters only what actually costs server money:
- * relay quota and endpoint count.
+ * relay quota and endpoint count. Free is 3 endpoints / 500 requests a month;
+ * the paid tier is a $2 one-time purchase with 20,000 requests a month and no
+ * practical endpoint limit.
  *
  * Feature gating is NOT here and must not migrate here. Signature Recompute and
  * the Pro half of the MCP server (PRD 9.2.1, 11.2) are pure client-side compute
@@ -13,18 +15,27 @@
 
 export type PlanName = "free" | "beta" | "pro";
 
+/**
+ * Anti-abuse ceiling for the paid plan, kept finite so the endpoint-count check
+ * in POST /v1/endpoints stays a plain comparison and endpoint creation cannot
+ * become an unbounded D1 write vector. High enough that no honest user meets it.
+ */
+export const PAID_ENDPOINT_CEILING = 20_000;
+
 export interface PlanLimits {
 	maxEndpoints: number;
 	monthlyWebhooks: number;
 }
 
 export const PLANS: Record<PlanName, PlanLimits> = {
-	free: { maxEndpoints: 1, monthlyWebhooks: 500 },
-	// Public beta: Pro quota at no charge. PRD 16.3 — the paywall is *shown*
+	free: { maxEndpoints: 3, monthlyWebhooks: 500 },
+	// Public beta: paid quota at no charge. PRD 16.3 — the paywall is *shown*
 	// from day one but not enforced, so switching it on later is a promise kept
 	// rather than a price hike.
-	beta: { maxEndpoints: 5, monthlyWebhooks: 20_000 },
-	pro: { maxEndpoints: 5, monthlyWebhooks: 20_000 },
+	beta: { maxEndpoints: PAID_ENDPOINT_CEILING, monthlyWebhooks: 20_000 },
+	// The $2 one-time purchase. Sold as "unlimited endpoints"; the ceiling below
+	// is an anti-abuse bound, not a product limit.
+	pro: { maxEndpoints: PAID_ENDPOINT_CEILING, monthlyWebhooks: 20_000 },
 };
 
 export const DEFAULT_PLAN: PlanName = "beta";

@@ -66,14 +66,14 @@ app.route("/v1/relay", relayRouter);
 // --------------------------------------------------------------- control plane
 
 const openapi = fromHono(app, {
-	// All four of these moved under /v1 when the marketing site took the root.
+	// All four of these moved under /v1 back when the marketing site held the
+	// root, and they stay there now that the root is a permanent redirect.
 	// chanfana registers FOUR routes here, not one (chanfana/dist/index.js
 	// createDocsRoutes): docs_url, redoc_url, openapi_url and a .yaml twin
-	// derived from openapi_url. Leaving any of them at its default would park
-	// /redocs, /openapi.json or /openapi.yaml inside the site's namespace.
-	// Keeping them all under /v1 means the single "/v1/*" entry in
-	// wrangler.jsonc's run_worker_first covers the docs, the schema and every
-	// route at once — one place to get wrong instead of four.
+	// derived from openapi_url. Leaving any of them at its default would strand
+	// /redocs, /openapi.json or /openapi.yaml outside /v1, where the notFound
+	// handler below no longer treats them as API paths — a browser asking for
+	// the schema would silently get a 301 to another site instead.
 	docs_url: "/v1/docs",
 	openapi_url: "/v1/openapi.json", // the .yaml twin follows automatically
 	redoc_url: null, // a second copy of the same page; nothing referenced it
@@ -113,6 +113,39 @@ openapi.get("/v1/admin/lookup", AdminLookup);
 openapi.get("/v1/admin/overview", AdminOverview);
 openapi.post("/v1/admin/endpoints/:slug/disable", AdminDisableEndpoint);
 openapi.post("/v1/admin/endpoints/:slug/enable", AdminEnableEndpoint);
+
+// ----------------------------------------------------------------- redirect
+
+/** Where the retired marketing site sends its visitors. */
+const SITE_REDIRECT = "https://hookgo.waitloom.app";
+
+/**
+ * The site that used to own the root is gone.
+ *
+ * Everything except /admin now runs the Worker first (see wrangler.jsonc), so
+ * this handler is what a browser gets for /, for any old marketing URL still in
+ * a search index, and for anything else that matched no route.
+ *
+ * The webhook and control-plane namespaces are excluded deliberately. Their
+ * callers are provider backends and the App, not browsers: a 301 would only
+ * send them chasing HTML they cannot read, and a plain 404 is the honest answer.
+ */
+app.notFound((c) => {
+	const path = new URL(c.req.url).pathname;
+
+	if (
+		path === "/hooks" ||
+		path.startsWith("/hooks/") ||
+		path.startsWith("/v1/")
+	) {
+		return c.json(
+			{ success: false, errors: [{ code: 7404, message: "Not Found" }] },
+			404,
+		);
+	}
+
+	return c.redirect(SITE_REDIRECT, 301);
+});
 
 // --------------------------------------------------------------------- cron
 
